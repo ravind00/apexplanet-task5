@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ApexNexus | Performance Optimized</title>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;600;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --accent: #00f2ff;
+            --bg: #050505;
+            --glass: rgba(255, 255, 255, 0.03);
+            --border: rgba(255, 255, 255, 0.1);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Outfit', sans-serif; transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1); }
+
+        body { background: var(--bg); color: white; min-height: 100vh; overflow-x: hidden; }
+
+        /* --- PERFORMANCE: Navigation --- */
+        nav {
+            position: sticky; top: 0; z-index: 1000;
+            background: rgba(5, 5, 5, 0.8); backdrop-filter: blur(15px);
+            padding: 1.2rem; display: flex; justify-content: center; gap: 2rem;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .nav-link { 
+            color: #888; text-decoration: none; font-weight: 600; cursor: pointer; 
+            background: none; border: none; font-size: 1rem;
+        }
+        .nav-link.active { color: var(--accent); text-shadow: 0 0 10px var(--accent); }
+
+        .container { max-width: 1100px; margin: 2rem auto; padding: 0 1rem; }
+
+        /* --- UI: Section Logic --- */
+        section { display: none; opacity: 0; transform: translateY(20px); }
+        section.active { display: block; opacity: 1; transform: translateY(0); }
+
+        /* --- UI: Card System --- */
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 2rem; }
+        
+        .product-card {
+            background: var(--glass); border: 1px solid var(--border);
+            border-radius: 24px; padding: 1.5rem; position: relative; overflow: hidden;
+        }
+        .product-card:hover { border-color: var(--accent); transform: scale(1.02); }
+        
+        .image-container {
+            width: 100%; height: 200px; border-radius: 16px; margin-bottom: 1.5rem;
+            background: #111; overflow: hidden;
+        }
+        
+        img { width: 100%; height: 100%; object-fit: cover; }
+
+        .price-tag { font-size: 1.5rem; font-weight: 900; margin: 1rem 0; color: var(--accent); }
+
+        .btn-buy {
+            width: 100%; padding: 1rem; border-radius: 12px; border: none;
+            background: var(--accent); color: black; font-weight: 800; cursor: pointer;
+        }
+        .btn-buy:hover { box-shadow: 0 0 20px var(--accent); }
+
+        /* --- UI: Cart/Tasks Items --- */
+        .item-row {
+            background: var(--glass); padding: 1rem; border-radius: 12px;
+            display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;
+        }
+
+        .empty-state { text-align: center; padding: 3rem; opacity: 0.5; }
+    </style>
+</head>
+<body>
+
+<nav>
+    <button class="nav-link active" onclick="switchTab('store')">STORE</button>
+    <button class="nav-link" onclick="switchTab('cart')">CART (<span id="cart-count">0</span>)</button>
+    <button class="nav-link" onclick="switchTab('profile')">MY PROJECTS</button>
+</nav>
+
+<div class="container">
+    <section id="store" class="active">
+        <h1 style="font-size: 3rem; margin-bottom: 2rem; text-align: center;">Apex Market</h1>
+        <div class="grid" id="market-grid"></div>
+    </section>
+
+    <section id="cart">
+        <h2>Your Shopping Bag</h2>
+        <div id="cart-display" style="margin-top: 2rem;"></div>
+        <div id="cart-footer" style="text-align: right; margin-top: 2rem; border-top: 1px solid var(--border); padding-top: 1rem;">
+            <h3>Total: ₹<span id="total-price">0</span></h3>
+        </div>
+    </section>
+
+    <section id="profile">
+        <h2>Task Persistence</h2>
+        <p style="opacity: 0.6; margin-bottom: 1rem;">Data is stored in LocalStorage for cross-session recovery.</p>
+        <div class="item-row">
+            <input type="text" id="new-task" placeholder="Add custom project feature..." style="background:transparent; border:none; color:white; width:80%; outline:none;">
+            <button onclick="saveFeature()" class="btn-buy" style="width:auto; padding:0.5rem 1rem;">ADD</button>
+        </div>
+        <div id="feature-list"></div>
+    </section>
+</div>
+
+<script>
+    // --- 1. PERFORMANCE: Product Data with High-Quality Placeholders ---
+    const catalog = [
+        { id: 101, name: "Neural Pro Keyboard", price: 12499, img: "https://images.unsplash.com/photo-1511467687858-23d96c32e4ae?auto=format&fit=crop&q=80&w=400" },
+        { id: 102, name: "Quantum Rift Mouse", price: 4500, img: "https://images.unsplash.com/photo-1527443224154-c4a3942d3acf?auto=format&fit=crop&q=80&w=400" },
+        { id: 103, name: "HoloStream Headset", price: 8900, img: "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?auto=format&fit=crop&q=80&w=400" }
+    ];
+
+    let myCart = JSON.parse(localStorage.getItem('userCart')) || [];
+    let features = JSON.parse(localStorage.getItem('appFeatures')) || [];
+
+    // --- 2. OPTIMIZATION: SPA Tab Logic ---
+    function switchTab(tabId) {
+        document.querySelectorAll('section').forEach(s => s.classList.remove('active'));
+        document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+        
+        document.getElementById(tabId).classList.add('active');
+        event.target.classList.add('active');
+    }
+
+    // --- 3. DYNAMIC RENDERING: Market ---
+    function renderMarket() {
+        const grid = document.getElementById('market-grid');
+        grid.innerHTML = catalog.map(p => `
+            <div class="product-card">
+                <div class="image-container">
+                    <img src="${p.img}" alt="${p.name}" loading="lazy"> </div>
+                <h3>${p.name}</h3>
+                <div class="price-tag">₹${p.price.toLocaleString('en-IN')}</div>
+                <button class="btn-buy" onclick="addToBag(${p.id})">ADD TO BAG</button>
+            </div>
+        `).join('');
+    }
+
+    // --- 4. LOGIC: Cart & Persistence ---
+    function addToBag(id) {
+        const item = catalog.find(p => p.id === id);
+        myCart.push(item);
+        sync();
+    }
+
+    function removeFromBag(index) {
+        myCart.splice(index, 1);
+        sync();
+    }
+
+    function sync() {
+        localStorage.setItem('userCart', JSON.stringify(myCart));
+        document.getElementById('cart-count').innerText = myCart.length;
+        
+        const display = document.getElementById('cart-display');
+        const total = myCart.reduce((sum, item) => sum + item.price, 0);
+        document.getElementById('total-price').innerText = total.toLocaleString('en-IN');
+
+        if(myCart.length === 0) {
+            display.innerHTML = '<div class="empty-state">Your bag is empty. Start shopping!</div>';
+        } else {
+            display.innerHTML = myCart.map((item, idx) => `
+                <div class="item-row">
+                    <div>
+                        <strong>${item.name}</strong><br>
+                        <span style="color:var(--accent)">₹${item.price}</span>
+                    </div>
+                    <button onclick="removeFromBag(${idx})" style="background:none; border:none; color:#ff4757; cursor:pointer; font-weight:bold;">REMOVE</button>
+                </div>
+            `).join('');
+        }
+    }
+
+    // --- 5. LOGIC: Task Feature Persistence ---
+    function saveFeature() {
+        const input = document.getElementById('new-task');
+        if(!input.value.trim()) return;
+        features.push(input.value.trim());
+        localStorage.setItem('appFeatures', JSON.stringify(features));
+        input.value = '';
+        renderFeatures();
+    }
+
+    function renderFeatures() {
+        document.getElementById('feature-list').innerHTML = features.map(f => `
+            <div class="item-row" style="background: rgba(255,255,255,0.01)">
+                <span>${f}</span>
+                <span style="color:var(--accent)">✔</span>
+            </div>
+        `).join('');
+    }
+
+    // Initialization
+    window.onload = () => {
+        renderMarket();
+        sync();
+        renderFeatures();
+    };
+</script>
+</body>
+</html>
